@@ -2,7 +2,7 @@
 <package format="2">
   <name>px4_offboard_controller</name>
   <version>0.1.0</version>
-  <description>Trigger-driven MAVLink 2 setpoint and odometry sender for PX4.</description>
+  <description>Externally triggered (/ego_ofb_trigger) MAVLink 2 setpoint and odometry sender for PX4.</description>
   <maintainer email="leeziy@localhost.localdomain">leeziy</maintainer>
   <license>TODO</license>
   <buildtool_depend>catkin</buildtool_depend>

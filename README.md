@@ -1,6 +1,14 @@
 # PX4 Offboard 控制模式
 
-节点由 `/ego_ofb_trigger` 驱动，每次调度只发送一个 MAVLink 位置目标消息。
+## leeziy_ManualTrigger
+
+运行 `roslaunch px4_offboard_controller px4.launch` 后，另行启动 `rosrun scheduler scheduler.py` 或提供等效触发源。
+控制线程 `ego_offboard` 使用独立回调队列订阅 `/ego_ofb_trigger`（`std_msgs/Empty`，队列长度 1）。
+调度器默认以 50 Hz 触发。每次执行回调发送一个 MAVLink 位置目标消息，有新里程计时再发送里程计。
+无触发时不发送。处理不及时可能丢弃旧触发。追踪标记为 `0x11111190` 和 `0x11111191`。
+
+## 控制行为
+
 默认 HOVER 目标为 ENU (0, 0, 2) m。收到 `/position_cmd` 的 READY 后进入 PATH。
 保持原有里程计和 MAVLink UDP 通道。
 
