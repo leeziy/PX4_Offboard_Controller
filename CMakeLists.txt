@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.10)
 project(px4_offboard_controller)
 
-find_package(catkin REQUIRED COMPONENTS geometry_msgs nav_msgs quadrotor_msgs roscpp std_msgs)
+find_package(catkin REQUIRED COMPONENTS geometry_msgs nav_msgs quadrotor_msgs roscpp)
 find_package(Eigen3 REQUIRED)
 find_package(mavlink REQUIRED)
 find_package(Threads REQUIRED)

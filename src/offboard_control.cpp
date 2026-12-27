@@ -4,7 +4,6 @@
 #include <nav_msgs/Odometry.h>
 #include <geometry_msgs/Vector3Stamped.h>
 #include <quadrotor_msgs/PositionCommand.h>
-#include <std_msgs/Empty.h>
 #include <Eigen/Geometry>
 #include <mavlink/v2.0/common/mavlink.h>
 
@@ -21,6 +20,22 @@
 #include <limits>
 #include <mutex>
 #include <string>
+
+namespace
+{
+class TraceMarkerScope
+{
+public:
+  explicit TraceMarkerScope(int start) : start_(start) { syscall(SYS_kill, start_, 0); }
+  ~TraceMarkerScope() { syscall(SYS_kill, start_ + 1, 0); }
+
+  TraceMarkerScope(const TraceMarkerScope&) = delete;
+  TraceMarkerScope& operator=(const TraceMarkerScope&) = delete;
+
+private:
+  const int start_;
+};
+}  // namespace
 
 class OffboardControl
 {
@@ -84,7 +99,7 @@ public:
                                    &OffboardControl::directionCb, this, ros::TransportHints().tcpNoDelay());
     ros::NodeHandle offboard(nh_, "ego_offboard");
     offboard.setCallbackQueue(&queue);
-    trigger_sub_ = offboard.subscribe("/ego_ofb_trigger", 1, &OffboardControl::triggerCb, this);
+    timer_ = offboard.createTimer(ros::Duration(0.02), &OffboardControl::timerCb, this);
     ROS_INFO("PX4_Offboard_Controller: MAVLink 2 UDP port %u -> %s:%u, odometry %s",
              ntohs(local.sin_port), inet_ntoa(remote_.sin_addr), ntohs(remote_.sin_port),
              odom_sub_.getTopic().c_str());
@@ -93,7 +108,8 @@ public:
 
 private:
   ros::NodeHandle nh_;
-  ros::Subscriber position_sub_, odom_sub_, trigger_sub_, direction_sub_;
+  ros::Subscriber position_sub_, odom_sub_, direction_sub_;
+  ros::Timer timer_;
   int socket_ = -1;
   sockaddr_in remote_{};
   int source_system_, source_component_, target_system_, target_component_;
@@ -106,7 +122,7 @@ private:
   Clock::time_point direction_received_, odom_received_;
   double acceleration_, duration_, command_timeout_, odom_timeout_;
 
-  // The trigger thread owns the mode and both setpoints. Keep the base command
+  // The timer thread owns the mode and both setpoints. Keep the base command
   // separate so path updates cannot overwrite a locked evasion command.
   ControlMode mode_ = ControlMode::HOVER, resume_ = ControlMode::HOVER;
   Command active_cmd_;
@@ -295,10 +311,9 @@ private:
     sendPacket(msg);
   }
 
-  void triggerCb(const std_msgs::Empty::ConstPtr&)
+  void timerCb(const ros::TimerEvent&)
   {
-    // 保留原调度的起止标记，信号 0 不发送实际信号。
-    syscall(SYS_kill, 0x11111190, 0);
+    TraceMarkerScope trace_marker{0x11111270};
     Command::ConstPtr cmd;
     Odom::ConstPtr odom;
     Direction::ConstPtr direction;
@@ -345,7 +360,6 @@ private:
     sendSetpointLocalNED();
     if (odom)
       sendOdometry(*odom);
-    syscall(SYS_kill, 0x11111191, 0);
   }
 };
 
