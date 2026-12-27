@@ -1,0 +1,32 @@
+<launch>
+  <arg name="odom_topic" default="/Odometry"/>
+  <arg name="udp_local_host" default="127.0.0.1"/>
+  <arg name="udp_local_port" default="14554"/>
+  <arg name="udp_remote_host" default="127.0.0.1"/>
+  <arg name="udp_remote_port" default="14553"/>
+  <arg name="mav_source_system" default="245"/>
+  <arg name="mav_source_component" default="190"/>
+  <arg name="mav_target_system" default="1"/>
+  <arg name="mav_target_component" default="1"/>
+
+  <arg name="evade_acceleration" default="4.0"/>
+  <arg name="evade_duration" default="0.5"/>
+  <arg name="evade_command_timeout" default="0.2"/>
+  <arg name="evade_odom_timeout" default="0.2"/>
+  <node pkg="px4_offboard_controller" type="PX4_Offboard_Controller"
+        name="PX4_Offboard_Controller" output="screen">
+    <param name="odom_topic" value="$(arg odom_topic)"/>
+    <param name="udp_local_host" value="$(arg udp_local_host)"/>
+    <param name="udp_local_port" value="$(arg udp_local_port)"/>
+    <param name="udp_remote_host" value="$(arg udp_remote_host)"/>
+    <param name="udp_remote_port" value="$(arg udp_remote_port)"/>
+    <param name="mav_source_system" value="$(arg mav_source_system)"/>
+    <param name="mav_source_component" value="$(arg mav_source_component)"/>
+    <param name="mav_target_system" value="$(arg mav_target_system)"/>
+    <param name="mav_target_component" value="$(arg mav_target_component)"/>
+    <param name="evade_acceleration" value="$(arg evade_acceleration)"/>
+    <param name="evade_duration" value="$(arg evade_duration)"/>
+    <param name="evade_command_timeout" value="$(arg evade_command_timeout)"/>
+    <param name="evade_odom_timeout" value="$(arg evade_odom_timeout)"/>
+  </node>
+</launch>
