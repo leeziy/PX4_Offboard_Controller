@@ -104,6 +104,7 @@ private:
   Odom::ConstPtr pending_odom_;
   Direction::ConstPtr pending_direction_;
   Clock::time_point direction_received_, odom_received_;
+  Clock::time_point cooldown_until_ = Clock::time_point::min();
   double acceleration_, duration_, command_timeout_, odom_timeout_;
 
   // The trigger thread owns the mode and both setpoints. Keep the base command
@@ -146,14 +147,16 @@ private:
 
   void directionCb(const Direction::ConstPtr& msg)
   {
+    const auto received = Clock::now();
     const auto& d = msg->vector;
     const double length = std::hypot(d.x, d.y);
     if (msg->header.frame_id != "odom" || msg->header.stamp.isZero() ||
         !std::isfinite(length) || length < 1e-6 || !std::isfinite(d.z) || std::abs(d.z) > 1e-6)
       return;
     std::lock_guard<std::mutex> lock(mutex_);
+    if (received < cooldown_until_) return;
     pending_direction_ = msg;
-    direction_received_ = Clock::now();
+    direction_received_ = received;
   }
 
   void beginEvasion(const Direction& direction, Clock::time_point now,
@@ -184,8 +187,14 @@ private:
     ay_ = acceleration_ * (d.y / length);
     last_direction_stamp_ = direction.header.stamp;
     resume_ = mode_;
-    mode_ = ControlMode::EVADE;
-    evade_start_ = now;
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      mode_ = ControlMode::EVADE;
+      evade_start_ = Clock::now();
+      cooldown_until_ = evade_start_ + std::chrono::seconds(5);
+      // Discard any direction queued while this entry was being validated.
+      pending_direction_.reset();
+    }
     ROS_INFO("EVADE: ENU acceleration (%.2f, %.2f), altitude %.2f, yaw %.2f",
              ax_, ay_, locked_z_, locked_yaw_);
   }
