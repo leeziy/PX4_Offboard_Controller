@@ -55,6 +55,7 @@ public:
   bool init(ros::CallbackQueue& queue)
   {
     ros::NodeHandle params("~");
+    evade_upward_ = params.param("evade_upward", false);
     acceleration_ = params.param("evade_acceleration", 4.);
     duration_ = params.param("evade_duration", .5);
     command_timeout_ = params.param("evade_command_timeout", .2);
@@ -121,6 +122,7 @@ private:
   Direction::ConstPtr pending_direction_;
   Clock::time_point direction_received_, odom_received_;
   Clock::time_point cooldown_until_ = Clock::time_point::min();
+  bool evade_upward_ = false;
   double acceleration_, duration_, command_timeout_, odom_timeout_;
 
   // The timer thread owns the mode and both setpoints. Keep the base command
@@ -194,13 +196,16 @@ private:
     Eigen::Quaterniond attitude(q.w, q.x, q.y, q.z);
     if (!std::isfinite(pose.position.z) || !std::isfinite(attitude.squaredNorm()) ||
         attitude.squaredNorm() < 1e-12) return;
-    const auto rotation = attitude.normalized().toRotationMatrix();
-    locked_yaw_ = std::atan2(rotation(1, 0), rotation(0, 0));
-    locked_z_ = pose.position.z;
-    const auto& d = direction.vector;
-    const double length = std::hypot(d.x, d.y);
-    ax_ = acceleration_ * (d.x / length);
-    ay_ = acceleration_ * (d.y / length);
+    if (!evade_upward_)
+    {
+      const auto rotation = attitude.normalized().toRotationMatrix();
+      locked_yaw_ = std::atan2(rotation(1, 0), rotation(0, 0));
+      locked_z_ = pose.position.z;
+      const auto& d = direction.vector;
+      const double length = std::hypot(d.x, d.y);
+      ax_ = acceleration_ * (d.x / length);
+      ay_ = acceleration_ * (d.y / length);
+    }
     last_direction_stamp_ = direction.header.stamp;
     resume_ = mode_;
     {
@@ -211,8 +216,11 @@ private:
       // Discard any direction queued while this entry was being validated.
       pending_direction_.reset();
     }
-    ROS_INFO("EVADE: ENU acceleration (%.2f, %.2f), altitude %.2f, yaw %.2f",
-             ax_, ay_, locked_z_, locked_yaw_);
+    if (evade_upward_)
+      ROS_INFO("EVADE: upward acceleration %.2f m/s^2", acceleration_);
+    else
+      ROS_INFO("EVADE: ENU acceleration (%.2f, %.2f), altitude %.2f, yaw %.2f",
+               ax_, ay_, locked_z_, locked_yaw_);
   }
 
   void sendPacket(const mavlink_message_t& msg)
@@ -237,7 +245,7 @@ private:
     sp.target_system = target_system_;
     sp.target_component = target_component_;
     sp.coordinate_frame = MAV_FRAME_LOCAL_NED;
-    if (mode_ == ControlMode::EVADE)
+    if (mode_ == ControlMode::EVADE && !evade_upward_)
     {
       // Only horizontal acceleration, absolute altitude and yaw are controlled.
       sp.type_mask = POSITION_TARGET_TYPEMASK_X_IGNORE | POSITION_TARGET_TYPEMASK_Y_IGNORE |
@@ -264,6 +272,12 @@ private:
       sp.afz = -pc.acceleration.z;
       sp.yaw = std::remainder(M_PI_2 - pc.yaw, 2.0 * M_PI);
       sp.yaw_rate = -pc.yaw_dot;
+      if (mode_ == ControlMode::EVADE)
+      {
+        // 保留悬停或路径的平面与航向指令，NED 向上加速度为负。
+        sp.type_mask = POSITION_TARGET_TYPEMASK_Z_IGNORE | POSITION_TARGET_TYPEMASK_VZ_IGNORE;
+        sp.afz = -acceleration_;
+      }
     }
 
     mavlink_message_t msg{};
