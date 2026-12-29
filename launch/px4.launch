@@ -9,6 +9,7 @@
   <arg name="mav_target_system" default="1"/>
   <arg name="mav_target_component" default="1"/>
 
+  <arg name="evade_upward" default="false"/>
   <arg name="evade_acceleration" default="10.0"/>
   <arg name="evade_duration" default="0.3"/>
   <arg name="evade_command_timeout" default="0.2"/>
@@ -24,6 +25,7 @@
     <param name="mav_source_component" value="$(arg mav_source_component)"/>
     <param name="mav_target_system" value="$(arg mav_target_system)"/>
     <param name="mav_target_component" value="$(arg mav_target_component)"/>
+    <param name="evade_upward" type="bool" value="$(arg evade_upward)"/>
     <param name="evade_acceleration" value="$(arg evade_acceleration)"/>
     <param name="evade_duration" value="$(arg evade_duration)"/>
     <param name="evade_command_timeout" value="$(arg evade_command_timeout)"/>
